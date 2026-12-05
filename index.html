@@ -618,10 +618,13 @@ const pgRec=n=>PG.J&&PG.J[String(n)];
 const pgKind=r=>(PG.hoja||!r.r)?'h':'r';
 function pgWanted(){if(!PG.J||!LBYID.pg.on)return[];
   if(PG.mode==='sel'){const r=pgRec(ACTIVE);return r?[[ACTIVE,pgKind(r)]]:[]}
+  /* todas en la vista: sin tope. Lejos se usan miniaturas livianas (_t); de cerca, los 30 más próximos al centro pasan al recorte completo (_r) */
   const vb=map.getBounds(),c=map.getCenter(),out=[];
   for(const k in PG.J){const r=PG.J[k],n=+k;if(!r.r)continue;const y=yearOf(n);if(y&&y>Y)continue;
-    const b=L.latLngBounds(r.r.b);if(!vb.intersects(b))continue;out.push([n,'r',b.getCenter().distanceTo(c)])}
-  return out.sort((a,b)=>a[2]-b[2]).slice(0,25)}
+    const b=L.latLngBounds(r.r.b);if(!vb.intersects(b))continue;out.push([n,'t',b.getCenter().distanceTo(c)])}
+  if(map.getZoom()>=13)out.sort((a,b)=>a[2]-b[2]).slice(0,30).forEach(o=>o[1]='r');
+  return out}
+const pgArea=b=>Math.abs((b[1][0]-b[0][0])*(b[1][1]-b[0][1]));
 function updatePG(){const P=map.getPane('pn-pg'),dark=VIS.ink!=='oscuro';
   /* fundir el papel: sobre fondos claros se multiplica (queda la tinta oscura); sobre fondos oscuros multiplicar ennegrece,
      así que se invierte el plano y se aclara (queda la tinta en claro y el papel desaparece) */
@@ -629,13 +632,13 @@ function updatePG(){const P=map.getPane('pn-pg'),dark=VIS.ink!=='oscuro';
   const lb=$('#pg-blend-t');if(lb)lb.textContent=pgBlendT();
   const want=new Map(pgWanted().map(([n,k])=>[n+k,[n,k]]));
   PG.lay.forEach((l,key)=>{if(!want.has(key)){pg.removeLayer(l);PG.lay.delete(key)}});
-  want.forEach(([n,k],key)=>{if(PG.lay.has(key))return;const r=pgRec(n)[k];
-    const l=L.imageOverlay(`img/g/${pad(n)}_${k}.webp`,r.b,{pane:'pn-pg',opacity:OP.pg,interactive:false,className:'pgimg',alt:`Plano de la carpeta ${n} georreferenciado`});
+  want.forEach(([n,k],key)=>{if(PG.lay.has(key))return;const r=pgRec(n)[k==='t'?'r':k];
+    const l=L.imageOverlay(`img/g/${pad(n)}_${k}.webp`,r.b,{pane:'pn-pg',opacity:OP.pg,interactive:false,className:'pgimg',zIndex:Math.max(1,Math.round(1000-pgArea(r.b)*25000)),alt:`Plano de la carpeta ${n} georreferenciado`});
     PG.lay.set(key,l);pg.addLayer(l)});
   PG.lay.forEach(l=>l.setOpacity(OP.pg));
   const st=$('#pg-st');if(st)st.textContent=pgStatus(want.size)}
 function pgStatus(k){if(!PG.J)return'Cargando la lista de planos…';
-  if(PG.mode==='vista')return k?`${k} recorte${k===1?'':'s'} en la vista${k===25?' (máximo 25: acercate para ver otros)':''}, hasta ${Y}.`:'Ningún plano en esta vista para el año elegido.';
+  if(PG.mode==='vista')return k?`${k} plano${k===1?'':'s'} en la vista, hasta ${Y}. Los más chicos se dibujan encima; acercate para verlos con más detalle.`:'Ningún plano en esta vista para el año elegido.';
   if(!ACTIVE)return'Tocá una mensura en el mapa para ver su plano.';
   const r=pgRec(ACTIVE);if(!r)return`Carpeta ${ACTIVE}: sin plano georreferenciado.`;
   return`Carpeta ${ACTIVE} · ${pgKind(r)==='h'?'hoja completa':'recorte'} · ${String(r.m_px).replace('.',',')} m por píxel${r.nota?' · '+r.nota:''}`}
