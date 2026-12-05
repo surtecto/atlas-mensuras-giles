@@ -790,7 +790,9 @@ map.on('click',e=>inspect(e.latlng,e.containerPoint));
 function inspect(ll,cp){
   const x=ll.lng,y=ll.lat,H=[];
   const on=id=>LBYID[id].on;
-  const mh=on('mens')?G.mensuras.features.filter(f=>f.properties.n&&mVisible(f.properties)&&inGeom(x,y,f)):[];
+  /* con los polígonos apagados, los planos georreferenciados que se están viendo también responden al clic */
+  const pgHit=n=>on('pg')&&PG.J&&(PG.mode==='sel'?!!pgRec(n):PG.lay.has(n+'t')||PG.lay.has(n+'r'));
+  const mh=on('mens')||on('pg')?G.mensuras.features.filter(f=>f.properties.n&&mVisible(f.properties)&&(on('mens')||pgHit(f.properties.n))&&inGeom(x,y,f)):[];
   const ns=[...new Set(mh.map(f=>f.properties.n))].sort((a,b)=>(yearOf(a)||9999)-(yearOf(b)||9999));
   SEL=new Set(ns);ACTIVE=ns[0]||null;
   const add=(id,html)=>H.push({id,html});
