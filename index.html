@@ -622,7 +622,11 @@ function pgWanted(){if(!PG.J||!LBYID.pg.on)return[];
   for(const k in PG.J){const r=PG.J[k],n=+k;if(!r.r)continue;const y=yearOf(n);if(y&&y>Y)continue;
     const b=L.latLngBounds(r.r.b);if(!vb.intersects(b))continue;out.push([n,'r',b.getCenter().distanceTo(c)])}
   return out.sort((a,b)=>a[2]-b[2]).slice(0,25)}
-function updatePG(){const P=map.getPane('pn-pg');P.style.mixBlendMode=PG.blend?'multiply':'normal';
+function updatePG(){const P=map.getPane('pn-pg'),dark=VIS.ink!=='oscuro';
+  /* fundir el papel: sobre fondos claros se multiplica (queda la tinta oscura); sobre fondos oscuros multiplicar ennegrece,
+     así que se invierte el plano y se aclara (queda la tinta en claro y el papel desaparece) */
+  P.style.mixBlendMode=PG.blend?(dark?'screen':'multiply'):'normal';P.style.filter=PG.blend&&dark?'grayscale(1) invert(1) brightness(.62) contrast(3)':'';
+  const lb=$('#pg-blend-t');if(lb)lb.textContent=pgBlendT();
   const want=new Map(pgWanted().map(([n,k])=>[n+k,[n,k]]));
   PG.lay.forEach((l,key)=>{if(!want.has(key)){pg.removeLayer(l);PG.lay.delete(key)}});
   want.forEach(([n,k],key)=>{if(PG.lay.has(key))return;const r=pgRec(n)[k];
@@ -635,10 +639,11 @@ function pgStatus(k){if(!PG.J)return'Cargando la lista de planos…';
   if(!ACTIVE)return'Tocá una mensura en el mapa para ver su plano.';
   const r=pgRec(ACTIVE);if(!r)return`Carpeta ${ACTIVE}: sin plano georreferenciado.`;
   return`Carpeta ${ACTIVE} · ${pgKind(r)==='h'?'hoja completa':'recorte'} · ${String(r.m_px).replace('.',',')} m por píxel${r.nota?' · '+r.nota:''}`}
+const pgBlendT=()=>VIS.ink!=='oscuro'?'Fundir el papel (tinta en claro, para fondos oscuros)':'Fundir el papel (tinta oscura, para fondos claros)';
 function pgCtl(){return `<div class="pgx">
   <div class="seg" id="pg-mode" role="group" aria-label="Qué planos mostrar"><button data-pm="sel" aria-pressed="${PG.mode==='sel'}">Mensura seleccionada</button><button data-pm="vista" aria-pressed="${PG.mode==='vista'}">Todas en la vista</button></div>
   ${PG.mode==='sel'?`<div class="seg" id="pg-hoja" role="group" aria-label="Extensión del plano"><button data-ph="0" aria-pressed="${!PG.hoja}">Recorte</button><button data-ph="1" aria-pressed="${PG.hoja}">Hoja completa</button></div>`:''}
-  <label class="in"><input type="checkbox" id="pg-blend" ${PG.blend?'checked':''}>Fundir el papel (la tinta queda sobre el fondo)</label>
+  <label class="in"><input type="checkbox" id="pg-blend" ${PG.blend?'checked':''}><span id="pg-blend-t">${pgBlendT()}</span></label>
   <span class="st" id="pg-st" aria-live="polite">${pgStatus(PG.lay.size)}</span></div>`}
 function bindPG(){$$('#pg-mode [data-pm]').forEach(b=>b.onclick=()=>{PG.mode=b.dataset.pm;savePG();renderLayerList();updatePG()});
   $$('#pg-hoja [data-ph]').forEach(b=>b.onclick=()=>{PG.hoja=b.dataset.ph==='1';savePG();renderLayerList();updatePG()});
