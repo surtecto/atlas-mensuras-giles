@@ -8,6 +8,7 @@ Atlas histórico de consulta de las **191 carpetas de mensuras del partido de Sa
 - **Etiquetas por tema y por escala:** números de carpeta y titulares, nombres de caminos, estancias de 1884, poblamiento de los planos, nomenclatura de las parcelas actuales y propietarios del pueblo de 1884. Cada tema se activa por separado, aparece a partir de una escala y las etiquetas que se pisan se descartan, con prioridad para la capa que está más arriba.
 - **Carpetas:** carátula y plano de cada mensura, con visor de zoom y rotación, búsqueda y filtros.
 - **Lecturas:** gráficos sobre la fragmentación parcelaria y el poblamiento, con preguntas abiertas.
+- **Propietarios del pueblo:** sucesión de dueños de 341 parcelas en 39 manzanas (1825–1953), según Secundino N. García (1986), con buscador, listado por manzana y capa en el mapa. Datos en `data/propietarios_garcia.json`.
 - **Fuentes:** capas, método y advertencias.
 - **Archivo abierto** (`archivo.html`): las fichas transcriptas con la fotografía de cada hoja, lector renglón por renglón y búsqueda de texto completo; índice de personas, biblioteca del territorio, aportes del público, preguntas abiertas y enlaces a las otras plataformas municipales. Descargas ya maquetadas: cada ficha en PDF, los datos en un libro de Excel, imágenes en JPG e información espacial en Shapefile, GeoJSON y KML (`descargas/`). Ver `ARCHIVO.md`.
 

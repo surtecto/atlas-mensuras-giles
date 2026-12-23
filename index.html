@@ -133,6 +133,16 @@ main{flex:1;min-height:0;position:relative}
 .pgx label.in{display:flex;gap:.35rem;align-items:center;cursor:pointer;color:var(--ink)}.pgx label.in input{accent-color:var(--accent)}
 .pgx .st{font:11.5px/1.35 var(--f-mono);color:var(--muted)}
 .leaflet-pane .pgimg{image-rendering:auto}
+.l-prop{font:500 11px Newsreader,Georgia,serif;color:#FFE9A6}
+.dl{list-style:none;margin:.3rem 0 .2rem;padding:0 0 0 .7rem;border-left:2px solid var(--line);display:grid;gap:.25rem;font-size:13.5px;line-height:1.35}
+.dl li{display:grid;grid-template-columns:5.6rem minmax(0,1fr);gap:.5rem;align-items:baseline}.here-list .dl li{display:grid}
+.dl time{font:11.5px var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}.dl i{color:var(--muted)}
+.dl mark{background:#F5C542;color:#1a1a1a;padding:0 .1em}
+.pmz{border:1px solid var(--line);border-radius:6px;background:var(--sheet);margin:0 0 .5rem}
+.pmz>summary{cursor:pointer;padding:.6rem .8rem;font-size:15px}.pmz>summary b{font:600 14px var(--f-mono)}.pmz>summary span{color:var(--muted)}
+.pmz .in{padding:.2rem .8rem .8rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:1rem 1.4rem}
+.plo h4{margin:0;font:600 14px var(--f-body);display:flex;flex-wrap:wrap;gap:.2rem .6rem;align-items:baseline}.plo h4 small{font-weight:400;color:var(--muted)}
+.lk{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit;font-weight:400;font-size:13px}
 .sw{width:14px;height:10px;border-radius:2px;border:1px solid var(--line);flex:none}
 .legend{display:flex;flex-wrap:wrap;gap:.3rem .8rem;font:12px var(--f-mono);color:var(--muted)}
 .legend span{display:inline-flex;align-items:center;gap:.35rem}
@@ -234,6 +244,7 @@ td.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:ri
   <nav class="tabs" role="tablist" aria-label="Secciones">
     <button role="tab" id="t-mapa" aria-selected="true" data-v="mapa">Mapa</button>
     <button role="tab" id="t-carpetas" aria-selected="false" data-v="carpetas">Carpetas</button>
+    <button role="tab" id="t-propietarios" aria-selected="false" data-v="propietarios">Propietarios del pueblo</button>
     <button role="tab" id="t-lecturas" aria-selected="false" data-v="lecturas">Lecturas</button>
     <button role="tab" id="t-fuentes" aria-selected="false" data-v="fuentes">Fuentes</button>
     <a class="tablink" href="archivo.html">Archivo abierto →</a>
@@ -323,6 +334,21 @@ td.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums;text-align:ri
         <span class="count" id="count"></span>
       </div>
       <div class="grid" id="grid"></div>
+    </div>
+  </section>
+
+  <!-- PROPIETARIOS -->
+  <section class="view" id="v-propietarios" hidden>
+    <div class="wrap">
+      <div class="essay" style="margin-bottom:1rem"><h2>Propietarios del pueblo, parcela por parcela</h2>
+      <p>La sucesión de dueños de 39 manzanas que publicó Secundino N. García en su <a href="https://surtecto.github.io/linea-historica-giles/textos/garcia-historia-hasta-1930/">Historia de San Andrés de Giles</a> (1986), con fechas de 1825 a 1953. Los nombres y las abreviaturas van como están en el libro; «D. de C.» es división de condominio y «Rec. municipal», reconocimiento municipal.</p>
+      <p class="hint">El número de parcela es el del libro, que en muchas manzanas ya no coincide con el actual. Al lado va la parcela de hoy que ocupa ese lugar, calculada sobre los croquis del libro: la ubicación es aproximada.</p></div>
+      <div class="filters">
+        <input type="search" id="pq" placeholder="Buscar por apellido o nombre" aria-label="Buscar propietario">
+        <select id="pmz" aria-label="Manzana"><option value="">Todas las manzanas</option></select>
+        <span class="count" id="pcount" aria-live="polite"></span>
+      </div>
+      <div id="plist"><p class="hint">Cargando el listado…</p></div>
     </div>
   </section>
 
@@ -561,7 +587,7 @@ window.atlasMap=map;
 
 /* Cada capa vive en su propio panel (pane) con su propio lienzo: así se puede cambiar el orden de dibujo.
    Ninguna capa captura el clic: un único inspector consulta TODAS las capas visibles en el punto tocado. */
-const OP={pg:.85,p24:.7,r1874:.75,actual:.85,mens:.45,cam:.95,pm:1,p84:1,urb:.7,partido:1};
+const OP={pg:.85,p24:.7,r1874:.75,actual:.85,mens:.45,cam:.95,pm:1,p84:1,urb:.7,prop:.8,partido:1};
 let LINE='#FFFFFF',HALO='#FFFFFF';
 function paneOpts(id){if(!map.getPane('pn-'+id)){const p=map.createPane('pn-'+id);p.style.pointerEvents='none'}
   return{pane:'pn-'+id,renderer:L.canvas({pane:'pn-'+id,padding:.3}),interactive:false}}
@@ -604,6 +630,19 @@ const p24=L.geoJSON(null,{...paneOpts('p24'),style:()=>({color:'#7CF3FF',weight:
 let P24=null,p24loading=null;
 function loadP24(){if(p24loading)return p24loading;
   p24loading=fetch('data/parcelas_2024.json').then(r=>r.json()).then(fc=>{P24=fc.features;p24.addData(fc);restyle('p24');renderLabels()});return p24loading}
+
+/* propietarios del pueblo según S. N. García (1986): lotes del libro puestos sobre la manzana actual; carga diferida */
+const prop=L.geoJSON(null,{...paneOpts('prop'),style:()=>({color:'#F5C542',weight:1.1,opacity:OP.prop,fillColor:'#F5C542',fillOpacity:OP.prop*.22})});
+const GARCIA='https://surtecto.github.io/linea-historica-giles/textos/garcia-historia-hasta-1930/';
+let PROP=null,propLoading=null;
+function loadProp(){if(propLoading)return propLoading;
+  propLoading=fetch('data/propietarios_garcia.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{PROP=j;
+    j.F=j.lotes.map((q,i)=>({type:'Feature',properties:{i},geometry:{type:'Polygon',coordinates:[[...q.g,q.g[0]]]}}));
+    prop.addData({type:'FeatureCollection',features:j.F});restyle('prop');renderLabels()}).catch(e=>{propLoading=null;throw e});return propLoading}
+const hiN=(s,q)=>{const e=esc(s);if(!q)return e;const n=sinT(s),k=n.indexOf(q);return k<0||n.length!==s.length?e:esc(s.slice(0,k))+'<mark>'+esc(s.slice(k,k+q.length))+'</mark>'+esc(s.slice(k+q.length))};
+const sinT=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const duenos=(q,b)=>q.c.length?`<ol class="dl">${q.c.map(c=>`<li><time>${esc(c[0]||'s/f')}</time><span>${hiN(c[1],b)}${c[2]?` <i>· ${esc(c[2])}</i>`:''}</span></li>`).join('')}</ol>`:'<p class="hint" style="margin:.2rem 0">El libro la dibuja en el croquis, pero no da sus dueños.</p>';
+const pagG=f=>f?`<a href="${GARCIA}paginas/${String(f+5).padStart(3,'0')}.jpg" target="_blank" rel="noopener">p. ${f}</a>`:'';
 
 /* planos georreferenciados: imagen de cada plano rectificado (2012) puesta sobre el terreno; carga diferida */
 const PG={J:null,loading:null,mode:'sel',hoja:false,blend:true,lay:new Map(),N:182};
@@ -671,6 +710,7 @@ const LAYERS=[
   {id:'cam',l:cam,on:true,t:'Caminos, ferrocarril, tranvía, telégrafo',sw:'#F2C14E'},
   {id:'partido',l:partido,on:true,t:'Límite del partido',sw:'#FFE08A'},
   {id:'p24',l:p24,on:true,t:'Parcelario actual 2024 (13.661 parcelas)',sw:'transparent',bd:'#7CF3FF'},
+  {id:'prop',l:prop,on:true,t:'Propietarios del pueblo según García (341 parcelas)',sw:'#F5C542'},
   {id:'urb',l:urb,on:false,t:'Pueblo y parcelas urbanas 1884 (488)',sw:'#8C9A6E'},
   {id:'actual',l:actual,on:false,t:'Nomenclatura catastral actual en el registro 1874',sw:'#9FD3FF'},
   {id:'pg',l:pg,on:false,t:'Planos georreferenciados (182)',sw:'#D9C9A3'},
@@ -700,6 +740,7 @@ function restyle(id){
   if(!id||id==='r1874')r1874.setStyle({opacity:OP.r1874*.8});
   if(!id||id==='actual')actual.setStyle({opacity:OP.actual,fillOpacity:OP.actual*.25});
   if(!id||id==='urb')urb.setStyle({opacity:OP.urb,fillOpacity:OP.urb});
+  if(!id||id==='prop')prop.setStyle({opacity:OP.prop,fillOpacity:OP.prop*.22});
   if(!id||id==='partido')partido.setStyle({opacity:OP.partido});
   if(!id||id==='p24')p24.setStyle({opacity:OP.p24});
   if(!id||id==='pg'||id==='mens')updatePG();
@@ -708,7 +749,7 @@ function restyle(id){
 }
 function applyYear(){
   $('#yearLbl').textContent=Y;
-  LAYERS.forEach(L0=>{const has=map.hasLayer(L0.l);if(L0.on&&!has){L0.l.addTo(map);if(L0.id==='p24')loadP24();if(L0.id==='pg')loadPG()}if(!L0.on&&has)map.removeLayer(L0.l)});
+  LAYERS.forEach(L0=>{const has=map.hasLayer(L0.l);if(L0.on&&!has){L0.l.addTo(map);if(L0.id==='p24')loadP24();if(L0.id==='prop')loadProp().catch(()=>{});if(L0.id==='pg')loadPG()}if(!L0.on&&has)map.removeLayer(L0.l)});
   restyle();
   let n=0,ha=0,pob=0;
   G.mensuras.features.forEach(f=>{const p=f.properties;if(p.y&&p.y<=Y){n++;ha+=p.ha}});
@@ -732,6 +773,7 @@ const LBL={
   pm:{on:false,t:'Poblamiento de los planos (desde 1:20.000)'},
   p24:{on:false,t:'Parcelas 2024: nomenclatura (rurales desde 1:15.000, urbanas desde 1:4.000)'},
   urb:{on:false,t:'Pueblo 1884: propietarios (desde 1:5.000)'},
+  prop:{on:false,t:'Pueblo: último dueño que anota García (desde 1:4.000)'},
 };
 $('#labels').innerHTML=Object.entries(LBL).map(([k,v])=>`<label><input type="checkbox" id="lb-${k}" ${v.on?'checked':''}>${v.t}</label>`).join('');
 Object.keys(LBL).forEach(k=>$('#lb-'+k).onchange=e=>{LBL[k].on=e.target.checked;renderLabels()});
@@ -765,9 +807,12 @@ function renderLabels(){
   if(on('urb')&&z>=16.5){
     G.urbanas.features.forEach(f=>{const p=f.properties;if(!p.pr||!inB(p.lx,p.ly))return;
       cands.push({id:'urb',x:p.lx,y:p.ly,t:shortTit(p.pr),c:'l-urb',pr:-p.m2,a:0})})}
+  if(on('prop')&&PROP&&z>=17.5){
+    PROP.lotes.forEach(q=>{const c=q.c[0];if(!c||!inB(q.l[0],q.l[1]))return;const y=c[0].match(/\d{4}$/);
+      cands.push({id:'prop',x:q.l[0],y:q.l[1],t:c[1]+(y?` (${y[0]})`:''),c:'l-prop',pr:0,a:0})})}
   cands.sort((a,b)=>rank(a.id)-rank(b.id)||a.pr-b.pr);
   const placed=[],frag=document.createDocumentFragment();let count=0;
-  const FONT={mens:'600 12px "IBM Plex Mono",monospace',cam:'italic 500 12px Newsreader,Georgia,serif',p84:'600 12px Newsreader,Georgia,serif',pm:'500 11px Newsreader,Georgia,serif',p24:'500 10.5px "IBM Plex Mono",monospace',urb:'500 11px Newsreader,Georgia,serif'};
+  const FONT={mens:'600 12px "IBM Plex Mono",monospace',cam:'italic 500 12px Newsreader,Georgia,serif',p84:'600 12px Newsreader,Georgia,serif',pm:'500 11px Newsreader,Georgia,serif',p24:'500 10.5px "IBM Plex Mono",monospace',urb:'500 11px Newsreader,Georgia,serif',prop:'500 11px Newsreader,Georgia,serif'};
   for(const c of cands){if(count>=450)break;
     const pt=map.latLngToContainerPoint([c.y,c.x]);const cy=pt.y+(c.dy||0);
     if(pt.x<-40||pt.y<-20||pt.x>sz.x+40||pt.y>sz.y+20)continue;
@@ -800,6 +845,8 @@ function inspect(ll,cp){
   if(on('r1874')){const f=G.r1874.features.find(f=>inGeom(x,y,f));if(f){const p=f.properties;add('r1874',`<b>Registro gráfico c. 1874</b> · parcela de ${fmt(p.ha)} ha${p.c?` · hoy Circ. ${esc(p.c)} Pc. ${esc(p.p)}`:''}`)}}
   if(on('actual')){const f=actual.toGeoJSON().features.find(f=>inGeom(x,y,f));if(f){const p=f.properties;add('actual',`<b>Nomenclatura actual (registro 1874)</b> · ${p.c?`Circ. ${esc(p.c)} · `:''}Parcela ${esc(p.p||'—')}${p.t?` · ${esc(titleCase(p.t))}`:''}`)}}
   if(on('urb')){const f=G.urbanas.features.find(f=>inGeom(x,y,f));if(f){const p=f.properties;add('urb',`<b>Pueblo 1884</b> · ${esc(titleCase(p.pr||'s/d'))} · ${esc(titleCase(p.oc||''))} · ${fmt(p.m2)} m²`)}}
+  if(on('prop')&&PROP){const f=PROP.F.find(f=>inGeom(x,y,f));if(f){const q=PROP.lotes[f.properties.i],m=PROP.manzanas[q.m];
+    add('prop',`<b>Propietarios según García</b> · manzana ${esc(m.k)}, parcela ${esc(q.n)} del libro${q.f?` · ${pagG(q.f)}`:''}${duenos(q)}${m.n?`<span class="hint">${esc(m.n)}</span><br>`:''}<button class="lk" data-pmz="${q.m}">Ver toda la manzana ${esc(m.k)}</button>`)}}
   const near=(feats,ok,tol)=>feats.filter(f=>ok(f)&&map.latLngToContainerPoint([f.geometry.coordinates[1],f.geometry.coordinates[0]]).distanceTo(cp)<=tol);
   if(on('pm'))near(G.pmens.features,pVisible,10).forEach(f=>{const p=f.properties;add('pm',`<b>${esc(titleCase(p.t))}</b> · ${esc(titleCase(p.d||''))} · plano de la carpeta ${p.n}`)});
   if(on('p84'))near(G.p1884.features,()=>true,11).forEach(f=>{const p=f.properties;add('p84',`<b>${esc(p.t)} (1884)</b> · ${esc(p.d||'')}`)});
@@ -907,9 +954,25 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if
 
 /* ---------- pestañas ---------- */
 function show(v){$$('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
-  $$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);if(v==='mapa')setTimeout(()=>map.invalidateSize(),30);
+  $$('.view').forEach(s=>s.hidden=s.id!=='v-'+v);if(v==='mapa')setTimeout(()=>map.invalidateSize(),30);if(v==='propietarios')initProp();
   try{localStorage.setItem('amg-tab',v)}catch(e){}}
 $$('nav.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+/* ---------- propietarios del pueblo ---------- */
+function renderProp(open){const q=sinT($('#pq').value.trim()),mz=$('#pmz').value;let nl=0,h='';
+  PROP.manzanas.forEach((m,i)=>{if(mz!==''&&+mz!==i)return;
+    const L0=PROP.lotes.map((p,k)=>[p,k]).filter(([p])=>p.m===i&&(!q||p.c.some(c=>sinT(c[1]).includes(q))));if(!L0.length)return;nl+=L0.length;
+    h+=`<details class="pmz" data-m="${i}" ${q||mz!==''||open===i?'open':''}><summary><b>Manzana ${esc(m.k)}</b> <span>· ${esc(m.r)} en el libro · ${m.s.map(esc).join(', ')} · ${L0.length} parcela${L0.length>1?'s':''}</span></summary>
+    ${m.n?`<p class="hint" style="margin:0 .8rem .5rem">${esc(m.n)}</p>`:''}<div class="in">${L0.map(([p,k])=>`<div class="plo"><h4>Parcela ${esc(p.n)} <small>hoy ${p.hoy.map(esc).join(', ')}${p.f?` · ${pagG(p.f)}`:''}</small> <button class="lk" data-plo="${k}">Ver en el mapa</button></h4>${duenos(p,q)}</div>`).join('')}</div></details>`});
+  $('#pcount').textContent=`${nl} parcela${nl===1?'':'s'}`;$('#plist').innerHTML=h||'<p class="hint">Ningún propietario con ese nombre.</p>'}
+let propUI=false;
+function initProp(open){return loadProp().then(()=>{if(!propUI){propUI=true;$('#pmz').innerHTML+=PROP.manzanas.map((m,i)=>`<option value="${i}">Manzana ${esc(m.k)} (${esc(m.r)})</option>`).join('');
+    let t;$('#pq').oninput=()=>{clearTimeout(t);t=setTimeout(renderProp,150)};$('#pmz').onchange=()=>renderProp();renderProp(open)}
+  }).catch(()=>{$('#plist').innerHTML='<p class="hint">No se pudo cargar el listado. Volvé a intentarlo.</p>'})}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-pmz]'),b=e.target.closest('[data-plo]');
+  if(a){show('propietarios');initProp().then(()=>{$('#pq').value='';$('#pmz').value=a.dataset.pmz;renderProp();window.scrollTo(0,0)})}
+  if(b){const q=PROP.lotes[+b.dataset.plo],ll=L.latLng(q.l[1],q.l[0]);LBYID.prop.on=true;renderLayerList();show('mapa');applyYear();
+    setTimeout(()=>{map.invalidateSize();map.setView(ll,18,{animate:false});inspect(ll,map.latLngToContainerPoint(ll))},60)}});
 
 /* ---------- catálogo ---------- */
 const decs=[...new Set(CAT.map(c=>c.gis[0]?.y).filter(Boolean).map(y=>Math.floor(y/10)*10))].sort();
@@ -1046,6 +1109,7 @@ $('#fuentes').innerHTML=`
 <tr><td>Mensuras AHG</td><td class="num">${G.mensuras.features.length}</td><td>Polígono georreferenciado de cada mensura: titular, año, agrimensor, edificado.</td></tr>
 <tr><td>Registro gráfico c. 1874</td><td class="num">${G.r1874.features.length}</td><td>Parcelario del partido completo. ${G.r1874.features.filter(f=>f.properties.c||f.properties.t).length} polígonos cruzados con nomenclatura y titular actuales.</td></tr>
 <tr><td>Parcelas urbanas 1884</td><td class="num">${G.urbanas.features.length}</td><td>Planta del pueblo: propietario y tipo de ocupación (muro, alambrado, cerco, baldío).</td></tr>
+<tr><td>Propietarios del pueblo</td><td class="num">341</td><td>Sucesión de dueños de 39 manzanas (1825–1953), transcripta de Secundino N. García, «Historia de San Andrés de Giles» (Municipalidad, 1986), pp. 65–141.</td></tr>
 <tr><td>Caminos</td><td class="num">${G.caminos.features.length}</td><td>Caminos, ferrocarril, tranvía y telégrafo, con el año y la mensura que los registra.</td></tr>
 <tr><td>Poblamiento en mensuras</td><td class="num">${G.pmens.features.length}</td><td>Casas, puestos, arrendatarios, pulperías, taperas y otros hitos dibujados en los planos.</td></tr>
 <tr><td>Planos georreferenciados</td><td class="num">${PG.N}</td><td>Imagen de cada plano de mensura rectificado por J. P. Addesso en 2012 (archivos .img de ERDAS), reproyectada y puesta en su sitio. Dos versiones: la hoja completa y un recorte con el polígono de la mensura más 300 m. Ver «Procesamiento».</td></tr>
@@ -1070,6 +1134,7 @@ $('#fuentes').innerHTML=`
 <li>Numeración: el SIG asigna el 127 al «Pueblo y Ejido de San Andrés de Giles» (Orlandini, 1884), mientras que la carpeta rotulada «Ejido» es la 137, que en el SIG corresponde a Casado. Conviene cotejar con las carátulas.</li>
 <li>Plano elegido con dudas entre varias láminas: carpetas ${dud.join(', ')}. La carpeta 97 no tiene una carátula identificable.</li>
 <li>La carpeta 13 figura en la ficha como mensura de Bartolomé Saraví y en el SIG a nombre de Hipólito Quiroga: puede reflejar el titular posterior o un error de asignación.</li>
+<li>Propietarios del pueblo: las parcelas se dibujaron a partir de los croquis de manzana del libro de García, llevados a la manzana del parcelario 2024. Son aproximadas y su numeración no siempre es la catastral de hoy; la correspondencia con las parcelas actuales se calculó por superposición. No reemplaza un estudio de títulos.</li>
 <li>Parcelario 2024: reproyectado de POSGAR 94 faja 5 (EPSG:22185) a WGS84 y simplificado (0,4 m urbano, 2 m rural). Por tratarse de datos personales de propietarios actuales, la versión web no incluye titulares ni domicilios. La subdivisión actual cuenta las parcelas con más de la mitad de su superficie dentro de cada mensura; como las mensuras se superponen entre sí, una misma parcela puede contarse en más de una.</li>
 </ul>`;
 
@@ -1079,7 +1144,7 @@ function goHash(first){const h=location.hash.slice(1);
   if(/^m\d+$/.test(h)){show('mapa');select(+h.slice(1),true)}
   else if(/^g\d+$/.test(h)){const n=+h.slice(1);show('mapa');select(n,false);loadPG().then(()=>showPG(n))}
   else if(/^c\d+$/.test(h)){openViewer(+h.slice(1),'duo')}
-  else if(['mapa','carpetas','lecturas','fuentes'].includes(h))show(h);else if(h.startsWith('vis='))show('mapa');else if(first)show(startTab)}
+  else if(['mapa','carpetas','propietarios','lecturas','fuentes'].includes(h))show(h);else if(h.startsWith('vis='))show('mapa');else if(first)show(startTab)}
 goHash(true);addEventListener('hashchange',()=>goHash(false));
 loadPG();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{legend();applyYear()});
