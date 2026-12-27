@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIG Giles 1938 · plano, parcelario y antecedentes</title>
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<style>
+  :root{
+    --papel:#f6f1e4; --tinta:#1d2733; --gris:#5c6672; --linea:#d9d0bb; --acento:#8a3b12;
+    --A:#2f8f4e; --B:#d98a1f; --C:#9a4fb0; --D:#8b929a; --V:#b8b1a0;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--tinta);background:var(--papel);display:flex}
+  #lado{width:390px;max-width:92vw;height:100%;overflow:auto;border-right:1px solid var(--linea);background:var(--papel);padding:18px 18px 28px}
+  #mapa{flex:1;height:100%;background:#cfd6da}
+  h1{font:600 20px/1.2 Georgia,"Times New Roman",serif;margin:0 0 2px;text-wrap:balance}
+  .sub{color:var(--gris);font-size:12.5px;margin:0 0 14px}
+  h2{font:600 11px/1 "Segoe UI",system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--acento);margin:20px 0 8px}
+  label{display:flex;gap:8px;align-items:flex-start;padding:3px 0;cursor:pointer}
+  label small{color:var(--gris);display:block;font-size:11.5px;line-height:1.3}
+  input[type=range]{width:100%;accent-color:var(--acento)}
+  input[type=search]{width:100%;padding:8px 10px;border:1px solid var(--linea);border-radius:6px;background:#fffdf7;font:inherit;color:inherit}
+  input[type=search]:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+  .ley{display:grid;grid-template-columns:16px 1fr auto;gap:6px 8px;align-items:center;font-size:12.5px}
+  .ley i{width:16px;height:12px;border-radius:2px;display:block}
+  .ley span.n{color:var(--gris);font-variant-numeric:tabular-nums;white-space:nowrap}
+  #res{margin:6px 0 0;padding:0;list-style:none;max-height:190px;overflow:auto}
+  #res li{padding:5px 6px;border-radius:5px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+  #res li:hover{background:#ebe3cf}
+  #res li span{color:var(--gris);font-variant-numeric:tabular-nums;white-space:nowrap}
+  #ficha{border-top:1px solid var(--linea);margin-top:18px;padding-top:14px}
+  #ficha h3{font:600 17px/1.25 Georgia,serif;margin:0 0 4px;text-wrap:balance}
+  .chip{display:inline-block;padding:2px 8px;border-radius:999px;color:#fff;font-size:11.5px;font-weight:600;margin:2px 0 8px}
+  dl{display:grid;grid-template-columns:118px 1fr;gap:5px 10px;margin:8px 0 0}
+  dt{color:var(--gris);font-size:12.5px}
+  dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  .bloque{margin-top:12px}
+  .bloque b{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--gris);margin-bottom:3px}
+  .bloque ul{margin:0;padding-left:16px}
+  a{color:var(--acento)}
+  .aviso{background:#efe6cf;border-left:3px solid var(--acento);padding:8px 10px;font-size:12.5px;border-radius:0 5px 5px 0;margin-top:14px}
+  .vacio{color:var(--gris);font-size:13px}
+  .leaflet-tooltip.tp{background:rgba(255,253,247,.92);border:0;box-shadow:none;font:600 11px Georgia,serif;color:#3a2a14;padding:1px 4px}
+  .leaflet-tooltip.tp:before{display:none}
+  @media (max-width:760px){body{flex-direction:column}#lado{width:100%;max-width:none;height:46%;border-right:0;border-bottom:1px solid var(--linea)}#mapa{height:54%}}
+</style>
+</head>
+<body>
+<aside id="lado">
+  <h1>Partido de San Andrés de Giles, 1938</h1>
+  <p class="sub">Plano de Geodesia (1:40.000) sobre el parcelario actual, con las mensuras del siglo XIX y los planos de 1945 a 2023.</p>
+
+  <input type="search" id="busca" placeholder="Buscar titular de 1938…" aria-label="Buscar titular de 1938">
+  <ul id="res"></ul>
+
+  <h2>Plano de 1938</h2>
+  <label><input type="checkbox" id="c-plano" checked><span>Imagen georreferenciada<small>Opacidad</small></span></label>
+  <input type="range" id="op" min="0" max="100" value="85" aria-label="Opacidad del plano de 1938">
+  <label><input type="checkbox" id="c-fundir" checked><span>Fundir el papel<small>Deja la tinta sobre el fondo</small></span></label>
+
+  <h2>Capas</h2>
+  <label><input type="checkbox" id="c-p38" checked><span>Parcelas de 1938 (reconstrucción)</span></label>
+  <label><input type="checkbox" id="c-lec"><span>Lecturas del plano<small>Punto donde se leyó cada titular</small></span></label>
+  <label><input type="checkbox" id="c-top" checked><span>Estaciones y parajes rotulados</span></label>
+  <label><input type="checkbox" id="c-act"><span>Parcelario actual<small>Rurales y urbanas de más de 5.000 m²</small></span></label>
+  <label><input type="checkbox" id="c-men"><span>Mensuras del siglo XIX<small>Archivo Histórico de Geodesia</small></span></label>
+  <label><input type="checkbox" id="c-reg"><span>Registro gráfico c. 1874</span></label>
+  <label><input type="checkbox" id="c-sat" checked><span>Fondo satelital<small>Sin conexión queda en blanco; desmarcar para OpenStreetMap</small></span></label>
+
+  <h2>Confianza de la reconstrucción</h2>
+  <div class="ley" id="ley"></div>
+
+  <div id="ficha"><p class="vacio">Tocá una parcela para ver su titular de 1938, las mensuras anteriores, los planos posteriores y las parcelas actuales que la componen.</p></div>
+
+  <p class="aviso">Los polígonos de 1938 se arman uniendo parcelas del catastro actual. La geometría es la de hoy; lo que se interpreta es qué parcelas formaban cada propiedad en 1938. Ver el LEEME para el método y sus límites.</p>
+</aside>
+<div id="mapa"></div>
+
+<script src="leaflet/leaflet.js"></script>
+<script src="datos.js"></script>
+<script>
+(function(){
+  const S=window.SIG, $=id=>document.getElementById(id);
+  const COL={A:'#2f8f4e',B:'#d98a1f',C:'#9a4fb0',D:'#8b929a',V:'#b8b1a0'};
+  const NOM={A:'Superficie coincide (±6 %)',B:'Coincide con reservas',C:'Titular ubicado, sin cierre',D:'Sin lectura: hipótesis por tinta',V:'Vía férrea o camino'};
+  const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const ha=v=>v==null?'—':Number(v).toLocaleString('es-AR',{maximumFractionDigits:1})+' ha';
+
+  const map=L.map('mapa',{zoomSnap:.5,preferCanvas:true});
+  map.createPane('plano').style.zIndex=250;
+  const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagen © Esri'}).addTo(map);
+  const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'});
+  const plano=L.imageOverlay('plano1938.jpg',S.bounds,{pane:'plano',opacity:.85,interactive:false}).addTo(map);
+  const fundir=()=>{const el=plano.getElement(); if(el) el.style.mixBlendMode=$('c-fundir').checked?'multiply':'normal';};
+  plano.on('load',fundir); fundir();
+
+  L.geoJSON(S.cont,{style:{color:'#1d2733',weight:2,fill:false,dashArray:'6 4'},interactive:false}).addTo(map);
+
+  let sel=null;
+  const st38=f=>{const c=f.properties.cl; return {color:COL[c],weight:c==='D'||c==='V'?0.8:2,fillColor:COL[c],fillOpacity:c==='D'?0.04:c==='V'?0.25:0.22};};
+  const p38=L.geoJSON(S.p38,{style:st38,onEachFeature:(f,l)=>l.on('click',e=>{L.DomEvent.stopPropagation(e);ver38(f,l);})}).addTo(map);
+  const act=L.geoJSON(S.act,{style:{color:'#c0392b',weight:.7,fill:true,fillOpacity:0},onEachFeature:(f,l)=>l.on('click',e=>{L.DomEvent.stopPropagation(e);verAct(f);})});
+  const men=L.geoJSON(S.men,{style:{color:'#1f5f8b',weight:1.3,fillColor:'#1f5f8b',fillOpacity:.05},onEachFeature:(f,l)=>l.on('click',e=>{L.DomEvent.stopPropagation(e);verMen(f);})});
+  const reg=L.geoJSON(S.reg,{style:{color:'#0b7a75',weight:1,fill:false,dashArray:'3 3'},interactive:false});
+  const lec=L.geoJSON(S.lec,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:4,color:'#3a2a14',weight:1,fillColor:f.properties.d?'#e9c46a':'#fffdf7',fillOpacity:1}).bindTooltip(f.properties.t+(f.properties.s?' · '+ha(f.properties.s):''))});
+  const top=L.geoJSON(S.top,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:3,color:'#3a2a14',weight:1,fillColor:'#3a2a14',fillOpacity:1}).bindTooltip(f.properties.n,{permanent:true,direction:'right',className:'tp'})}).addTo(map);
+
+  map.fitBounds(L.geoJSON(S.cont).getBounds(),{padding:[10,10]});
+
+  const tog=(id,layer)=>$(id).addEventListener('change',e=>e.target.checked?layer.addTo(map):map.removeLayer(layer));
+  tog('c-plano',plano); tog('c-p38',p38); tog('c-act',act); tog('c-men',men); tog('c-reg',reg); tog('c-lec',lec); tog('c-top',top);
+  $('c-plano').addEventListener('change',fundir);
+  $('c-fundir').addEventListener('change',fundir);
+  $('op').addEventListener('input',e=>plano.setOpacity(e.target.value/100));
+  $('c-sat').addEventListener('change',e=>{ if(e.target.checked){map.removeLayer(osm);sat.addTo(map);} else {map.removeLayer(sat);osm.addTo(map);} });
+
+  $('ley').innerHTML='ABCDV'.split('').map(c=>`<i style="background:${COL[c]}"></i><span>${c==='V'?'':c+' · '}${NOM[c]}</span><span class="n">${S.res[c][0]} · ${(100*S.res[c][1]/S.tot).toFixed(0)} %</span>`).join('');
+
+  const lista=t=>!t?'':'<ul>'+String(t).split(' | ').map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
+  function marcar(l){ if(sel) p38.resetStyle(sel); sel=l; if(l){l.setStyle({weight:4,color:'#111',fillOpacity:.3}); l.bringToFront();} }
+  function ver38(f,l){
+    marcar(l); const p=f.properties;
+    let h=`<h3>${p.t?esc(p.t):(p.cl==='V'?'Vía férrea o camino':'Sin titular leído')}</h3><span class="chip" style="background:${COL[p.cl]}">${p.cl==='V'?'':p.cl+' · '}${NOM[p.cl]}</span><dl>`;
+    if(p.sl!=null) h+=`<dt>Superficie leída</dt><dd>${ha(p.sl)}${p.du?' <span title="lectura insegura">(lectura dudosa)</span>':''}</dd>`;
+    h+=`<dt>Superficie hoy</dt><dd>${ha(p.sc)}${p.df!=null?' ('+(p.df>0?'+':'')+String(p.df).replace('.',',')+' %)':''}</dd>`;
+    if(p.as_) h+=`<dt>Asiento</dt><dd>${esc(p.as_)}</dd>`;
+    if(p.lb!=null) h+=`<dt>Línea en el borde</dt><dd>${String(p.lb).replace('.',',')}${p.li!=null?' · interior '+String(p.li).replace('.',','):''}</dd>`;
+    h+=`<dt>Parcelas actuales</dt><dd>${p.np}</dd>`;
+    if(p.zo) h+=`<dt>Zonas COU 2024</dt><dd>${esc(p.zo)}</dd>`;
+    h+='</dl>';
+    if(p.no) h+=`<div class="bloque"><b>Nota del plano</b>${esc(p.no)}</div>`;
+    if(p.ot) h+=`<div class="bloque"><b>Otras lecturas dentro del polígono</b>${lista(p.ot)}</div>`;
+    h+=`<div class="bloque"><b>Antes · mensuras del siglo XIX</b>${p.me?lista(p.me):'<span class="vacio">Sin mensura superpuesta.</span>'}${p.ua?`<a href="${esc(p.ua)}" target="_blank" rel="noopener">Abrir en el Atlas de Mensuras</a>`:''}</div>`;
+    if(p.rg) h+=`<div class="bloque"><b>Antes · registro gráfico c. 1874</b>${lista(p.rg)}</div>`;
+    h+=`<div class="bloque"><b>Después · planos de mensura</b>${p.pn?`${p.pn} plano${p.pn>1?'s':''}${p.p0?' entre '+p.p0+' y '+p.p1:''}<br>${esc(p.pl)}`:'<span class="vacio">Ningún plano de 1945–2023 vinculado.</span>'}</div>`;
+    if(p.pa) h+=`<div class="bloque"><b>Hoy · partidas</b>${esc(p.pa)}${p.uc?`<br><a href="${esc(p.uc)}" target="_blank" rel="noopener">Abrir en Consulta Urbanística</a>`:''}</div>`;
+    if(p.pc) h+=`<div class="bloque"><b>Planchetas</b>${esc(p.pc)}</div>`;
+    $('ficha').innerHTML=h;
+  }
+  function verAct(f){
+    const p=f.properties; marcar(null);
+    $('ficha').innerHTML=`<h3>Parcela actual${p.p?' · partida '+p.p:''}</h3><dl><dt>Nomenclatura</dt><dd>${esc(p.n)}</dd><dt>Superficie</dt><dd>${ha(p.ha)}</dd>${p.z?`<dt>Zona COU 2024</dt><dd>${esc(p.z)}</dd>`:''}${p.i?`<dt>Parcela de 1938</dt><dd>n.º ${p.i}</dd>`:''}</dl>
+      <div class="bloque"><b>Antes · mensuras del siglo XIX</b>${p.m?esc(p.m):'<span class="vacio">Sin mensura superpuesta.</span>'}</div>
+      <div class="bloque"><b>Después · planos de mensura</b>${p.pl?esc(p.pl):'<span class="vacio">Ninguno vinculado.</span>'}</div>
+      ${p.p?`<p><a href="https://surtecto.github.io/Consulta-COUSAG2024/#p=${p.p}" target="_blank" rel="noopener">Abrir en Consulta Urbanística</a></p>`:''}`;
+  }
+  function verMen(f){
+    const p=f.properties; marcar(null);
+    $('ficha').innerHTML=`<h3>Mensura · carpeta ${esc(p.n)}</h3><dl><dt>Titular</dt><dd>${esc(p.t)}</dd><dt>Año</dt><dd>${esc(p.y||'s/f')}</dd><dt>Agrimensor</dt><dd>${esc(p.ag||'—')}</dd><dt>Superficie</dt><dd>${ha(p.ha)}</dd></dl>
+      <p><a href="https://surtecto.github.io/atlas-mensuras-giles/#m${esc(p.n)}" target="_blank" rel="noopener">Abrir en el Atlas de Mensuras</a></p>`;
+  }
+
+  const idx=[]; p38.eachLayer(l=>{const p=l.feature.properties; if(p.t) idx.push({t:p.t,k:p.t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),l,s:p.sl,c:p.cl});});
+  idx.sort((a,b)=>a.t.localeCompare(b.t,'es'));
+  function buscar(){
+    const q=$('busca').value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    const r=q?idx.filter(x=>x.k.includes(q)).slice(0,40):[];
+    $('res').innerHTML=r.map((x,i)=>`<li data-i="${idx.indexOf(x)}"><b style="font-weight:500">${esc(x.t)}</b><span>${x.s?ha(x.s):''} · ${x.c}</span></li>`).join('');
+  }
+  $('busca').addEventListener('input',buscar);
+  $('res').addEventListener('click',e=>{const li=e.target.closest('li'); if(!li) return; const x=idx[+li.dataset.i]; map.fitBounds(x.l.getBounds(),{maxZoom:14,padding:[40,40]}); ver38(x.l.feature,x.l);});
+})();
+</script>
+</body>
+</html>
