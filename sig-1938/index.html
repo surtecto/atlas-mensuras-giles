@@ -163,5 +163,6 @@
   $('res').addEventListener('click',e=>{const li=e.target.closest('li'); if(!li) return; const x=idx[+li.dataset.i]; map.fitBounds(x.l.getBounds(),{maxZoom:14,padding:[40,40]}); ver38(x.l.feature,x.l);});
 })();
 </script>
+<script src="../firma.js" defer data-en="#mapa@bl@10px@10px"></script>
 </body>
 </html>
