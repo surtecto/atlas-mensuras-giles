@@ -133,6 +133,9 @@ main{flex:1;min-height:0;position:relative}
 .pgx label.in{display:flex;gap:.35rem;align-items:center;cursor:pointer;color:var(--ink)}.pgx label.in input{accent-color:var(--accent)}
 .pgx .st{font:11.5px/1.35 var(--f-mono);color:var(--muted)}
 .leaflet-pane .pgimg{image-rendering:auto}
+.l-p38{font:600 12px Newsreader,Georgia,serif;color:#E9FFE9}
+.in38{font:14px var(--f-body);padding:.35rem .55rem;border:1px solid var(--line);border-radius:6px;background:var(--sheet);color:var(--ink);min-width:0;width:100%}
+#p38-r{max-height:16rem;overflow:auto}#p38-r:empty{display:none}
 .l-prop{font:500 11px Newsreader,Georgia,serif;color:#FFE9A6}
 .dl{list-style:none;margin:.3rem 0 .2rem;padding:0 0 0 .7rem;border-left:2px solid var(--line);display:grid;gap:.25rem;font-size:13.5px;line-height:1.35}
 .dl li{display:grid;grid-template-columns:5.6rem minmax(0,1fr);gap:.5rem;align-items:baseline}.here-list .dl li{display:grid}
@@ -587,7 +590,7 @@ window.atlasMap=map;
 
 /* Cada capa vive en su propio panel (pane) con su propio lienzo: así se puede cambiar el orden de dibujo.
    Ninguna capa captura el clic: un único inspector consulta TODAS las capas visibles en el punto tocado. */
-const OP={pg:.85,p24:.7,r1874:.75,actual:.85,mens:.45,cam:.95,pm:1,p84:1,urb:.7,prop:.8,partido:1};
+const OP={pg:.85,p24:.7,r1874:.75,actual:.85,mens:.45,cam:.95,pm:1,p84:1,urb:.7,prop:.8,partido:1,p38:.8,pl38:.85};
 let LINE='#FFFFFF',HALO='#FFFFFF';
 function paneOpts(id){if(!map.getPane('pn-'+id)){const p=map.createPane('pn-'+id);p.style.pointerEvents='none'}
   return{pane:'pn-'+id,renderer:L.canvas({pane:'pn-'+id,padding:.3}),interactive:false}}
@@ -696,6 +699,52 @@ function showPG(n,hoja){const r=pgRec(n);if(!r)return;LBYID.pg.on=true;PG.mode='
 map.on('moveend',()=>{if(PG.mode==='vista'&&LBYID.pg.on)updatePG()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(b){showPG(+b.dataset.pg);if(window.innerWidth<=860)$('#map').scrollIntoView({behavior:'smooth',block:'start'})}});
 
+/* parcelas de 1938: plano de Geodesia (1938) y atlas de Edelberg (1939) sobre el parcelario actual; carga diferida */
+const P38K={A:['#3FBF6B','La superficie coincide (±6 %)'],B:['#F0A13A','Coincide, con reservas'],F:['#4FA8E8','Recinto dibujado en 1939, sin superficie escrita'],C:['#C77DDB','Titular ubicado; la superficie no cierra o no se leyó'],N:['#9FB5B5','Recinto de 1939, sin nombre']};
+const P38F=[['#F0A13A','Solo el atlas de 1939'],['#4FA8E8','Plano de Geodesia de 1938'],['#3FBF6B','Los dos, con el mismo apellido']];
+const S38={F:null,loading:null,by:'k',q:'',sel:0};
+const p38Style=f=>{const p=f.properties,c=S38.by==='k'?P38K[p.k][0]:p.f==null?P38K.N[0]:P38F[p.f][0],s=p.id===S38.sel;
+  return{color:s?'#FF4B2B':c,weight:s?3.4:1.5,opacity:s?1:OP.p38,fillColor:c,fillOpacity:OP.p38*(s?.45:.28)}};
+const p38=L.geoJSON(null,{...paneOpts('p38'),style:p38Style});
+function loadP38(){if(S38.loading)return S38.loading;
+  S38.loading=fetch('data/parcelas_1938.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{S38.F=j.features;p38.addData(j);restyle('p38');renderLabels();find38()})
+    .catch(e=>{S38.loading=null;const o=$('#p38-r');if(o)o.textContent='No se pudo cargar la capa. Apagala y volvé a encenderla.';throw e});return S38.loading}
+const haT=v=>v==null?'—':Number(v).toLocaleString('es-AR',{maximumFractionDigits:v<100?1:0})+' ha';
+function p38Ctl(){const it=S38.by==='k'?Object.values(P38K):P38F.slice().reverse().concat([[P38K.N[0],'Sin nombre']]);return `<div class="pgx">
+  <input type="search" class="in38" id="p38-q" value="${esc(S38.q)}" placeholder="Buscar titular de 1938 o 1939" aria-label="Buscar titular de 1938 o 1939"><div class="mlist" id="p38-r" aria-live="polite"></div>
+  <div class="seg" id="p38-by" role="group" aria-label="Colorear por"><button data-b="k" aria-pressed="${S38.by==='k'}">por confianza</button><button data-b="f" aria-pressed="${S38.by==='f'}">por fuente</button></div>
+  <div class="legend">${it.map(([c,t])=>`<span><span class="sw" style="background:${c}"></span>${t}</span>`).join('')}</div>
+  <span class="st">La geometría es la del catastro de hoy. No depende del corte temporal. <a href="sig-1938/">Visor con antecedentes y planos posteriores</a></span></div>`}
+function find38(){const o=$('#p38-r');if(!o)return;const q=sinT(S38.q.trim());if(!q){o.innerHTML='';return}if(!S38.F){o.textContent='Cargando…';return}
+  const r=S38.F.filter(f=>sinT((f.properties.t||'')+' '+(f.properties.t9||'')).includes(q)).sort((a,b)=>b.properties.h-a.properties.h);
+  o.innerHTML=r.slice(0,12).map(f=>{const p=f.properties;return `<button data-p38="${p.id}"><span class="sw" style="background:${P38K[p.k][0]}"></span><span>${esc(p.t||p.t9)} · ${haT(p.s??p.h)}${p.t9&&p.t&&!sinT(p.t).includes(q)?` <i>(1939: ${esc(p.t9)})</i>`:''}</span></button>`}).join('')+(r.length>12?`<span class="st">y ${r.length-12} más: escribí algo más del nombre.</span>`:r.length?'':'<span class="st">Ningún titular con ese nombre.</span>')}
+function bindP38(){const q=$('#p38-q');if(!q)return;q.oninput=()=>{S38.q=q.value;find38()};find38();
+  $$('#p38-by button').forEach(b=>b.onclick=()=>{S38.by=b.dataset.b;renderLayerList();restyle('p38')})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-p38]');if(!b||!S38.F)return;const f=S38.F.find(f=>f.properties.id===+b.dataset.p38),p=f.properties,B=bbox(f),ll=L.latLng(p.ly,p.lx);
+  map.fitBounds([[B[1],B[0]],[B[3],B[2]]],{padding:[50,50],maxZoom:14,animate:false});inspect(ll,map.latLngToContainerPoint(ll))});
+const P38HTML=p=>{const F9='atlas de Edelberg, 1939',L1=[];
+  if(p.s!=null)L1.push(`<li><time>Escrita</time><span>${haT(p.s)}${p.o||p.f===0?` (${F9})`:' (plano de 1938)'}${p.u?' · lectura dudosa':''}</span></li>`);
+  L1.push(`<li><time>Medida hoy</time><span>${haT(p.h)}${p.df!=null?` (${p.df>0?'+':''}${String(p.df).replace('.',',')} %)`:''}</span></li>`);
+  if(p.f!=null)L1.push(`<li><time>Fuente</time><span>${p.f===2?'Plano de Geodesia y atlas de 1939, mismo apellido':p.f===1?'Plano de Geodesia, 1938':'Solo el '+F9}</span></li>`);
+  if(p.f>0&&p.t9&&p.t9!==p.t)L1.push(`<li><time>En 1939</time><span>${esc(p.t9)}${p.s9!=null?' · '+haT(p.s9):''}</span></li>`);
+  if(p.a)L1.push(`<li><time>Asiento</time><span>${esc(p.a)}</span></li>`);if(p.n)L1.push(`<li><time>Nota</time><span>${esc(p.n)}</span></li>`);
+  if(p.ot)L1.push(`<li><time>También</time><span>${esc(p.ot.split(' | ').join('; '))}</span></li>`);
+  return `<b>1938 · ${esc(p.t||'Sin nombre')}</b> · ${P38K[p.k][1].toLowerCase()}<ol class="dl">${L1.join('')}</ol>`};
+
+/* planos de 1938 (Geodesia) y 1939 (Edelberg) como imagen */
+const PL38={k:'g',blend:true,lay:{},src:{g:['sig-1938/plano1938.jpg','Plano de Geodesia, 1938'],e:['sig-1938/edelberg1939.jpg','Atlas de Edelberg, 1939']},b:[[-34.635,-59.79],[-34.22,-59.17]]};
+paneOpts('pl38');const pl38=L.layerGroup();
+function updatePL38(){const P=map.getPane('pn-pl38'),dark=VIS.ink!=='oscuro';P.style.mixBlendMode=PL38.blend?(dark?'screen':'multiply'):'normal';P.style.filter=PL38.blend&&dark?(PL38.k==='g'?'grayscale(1) invert(1) brightness(1.5)':'grayscale(1) invert(1) brightness(1.15) contrast(2)'):'';
+  const t=$('#pl38-bt');if(t)t.textContent=pgBlendT();if(!LBYID.pl38.on)return;
+  for(const k in PL38.src){if(k!==PL38.k){if(PL38.lay[k])pl38.removeLayer(PL38.lay[k]);continue}
+    if(!PL38.lay[k])PL38.lay[k]=L.imageOverlay(PL38.src[k][0],PL38.b,{pane:'pn-pl38',opacity:OP.pl38,interactive:false,className:'pgimg',alt:PL38.src[k][1]});
+    PL38.lay[k].setOpacity(OP.pl38);if(!pl38.hasLayer(PL38.lay[k]))pl38.addLayer(PL38.lay[k])}}
+function pl38Ctl(){return `<div class="pgx"><div class="seg" id="pl38-k" role="group" aria-label="Qué plano mostrar">${Object.entries(PL38.src).map(([k,v])=>`<button data-k="${k}" aria-pressed="${PL38.k===k}">${v[1]}</button>`).join('')}</div>
+  <label class="in"><input type="checkbox" id="pl38-b" ${PL38.blend?'checked':''}><span id="pl38-bt">${pgBlendT()}</span></label>
+  <span class="st">${PL38.k==='g'?'Mosaico de fotografías del plano 1:40.000. Pesa unos 6 MB.':'Lámina 99. Biblioteca Nacional Mariano Moreno. <a href="https://catalogo.bn.gov.ar/F/?func=direct&amp;doc_number=000442239&amp;local_base=" target="_blank" rel="noopener">Ficha del catálogo</a>'}</span></div>`}
+function bindPL38(){$$('#pl38-k button').forEach(b=>b.onclick=()=>{PL38.k=b.dataset.k;renderLayerList();updatePL38()});const c=$('#pl38-b');if(c)c.onchange=e=>{PL38.blend=e.target.checked;updatePL38()}}
+function show1938(){LBYID.p38.on=LBYID.pl38.on=true;['mens','p24','r1874','pm','cam','prop'].forEach(i=>LBYID[i].on=false);renderLayerList();applyYear()}
+
 /* geometría para el inspector */
 const bbox=f=>{if(f._b)return f._b;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const g=f.geometry,cs=g.type==='Polygon'?[g.coordinates]:g.coordinates;
   cs.forEach(p=>p.forEach(r=>r.forEach(([x,y])=>{if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y})));return f._b=[x0,y0,x1,y1]};
@@ -713,6 +762,8 @@ const LAYERS=[
   {id:'prop',l:prop,on:true,t:'Propietarios del pueblo según García (341 parcelas)',sw:'#F5C542'},
   {id:'urb',l:urb,on:false,t:'Pueblo y parcelas urbanas 1884 (488)',sw:'#8C9A6E'},
   {id:'actual',l:actual,on:false,t:'Nomenclatura catastral actual en el registro 1874',sw:'#9FD3FF'},
+  {id:'p38',l:p38,on:false,t:'Parcelas de 1938 y sus titulares (555)',sw:'#3FBF6B'},
+  {id:'pl38',l:pl38,on:false,t:'Planos del partido: Geodesia 1938 y Edelberg 1939',sw:'#E9E2CF'},
   {id:'pg',l:pg,on:false,t:'Planos georreferenciados (182)',sw:'#D9C9A3'},
   {id:'mens',l:mens,on:true,t:'Mensuras AHG (190 polígonos)',sw:'--y1'},
   {id:'r1874',l:r1874,on:true,t:'Registro gráfico c. 1874 (429 parcelas)',sw:'transparent',bd:'#FFFFFF'},
@@ -721,14 +772,15 @@ const LBYID={};LAYERS.forEach(x=>LBYID[x.id]=x);
 let ORDER=LAYERS.map(x=>x.id);
 try{let o=JSON.parse(localStorage.getItem('amg-order')||'null');if(Array.isArray(o)){o=o.filter(i=>LBYID[i]);ORDER.forEach(i=>{if(!o.includes(i)){const k=o.indexOf('mens');k<0?o.push(i):o.splice(k,0,i)}});if(o.length===ORDER.length)ORDER=o}}catch(e){}
 function applyOrder(){ORDER.forEach((id,i)=>{map.getPane('pn-'+id).style.zIndex=600-i*10});try{localStorage.setItem('amg-order',JSON.stringify(ORDER))}catch(e){}}
+const CTL={pg:pgCtl,p38:p38Ctl,pl38:pl38Ctl};
 function renderLayerList(){
   $('#layers').innerHTML=ORDER.map((id,i)=>{const L0=LBYID[id];return `<div class="lyr"><label for="ly-${id}"><input type="checkbox" id="ly-${id}" ${L0.on?'checked':''}><span class="sw" style="background:${L0.sw.startsWith('--')?`var(${L0.sw})`:L0.sw};${L0.bd?`border-color:${L0.bd}`:''}"></span>${L0.t}</label>
   <span class="opv" id="ov-${id}">${Math.round(OP[id]*100)} %</span>
   <span class="mv"><button class="iconbtn" data-mv="${id}" data-d="-1" ${i===0?'disabled':''} aria-label="Subir la capa: ${L0.t}">▲</button><button class="iconbtn" data-mv="${id}" data-d="1" ${i===ORDER.length-1?'disabled':''} aria-label="Bajar la capa: ${L0.t}">▼</button></span>
-  <input type="range" id="op-${id}" min="0" max="100" value="${Math.round(OP[id]*100)}" aria-label="Transparencia: ${L0.t}">${id==='pg'&&L0.on?pgCtl():''}</div>`}).join('');
-  ORDER.forEach(id=>{const L0=LBYID[id];$('#ly-'+id).onchange=e=>{L0.on=e.target.checked;applyYear();if(id==='pg'){renderLayerList();$('#ly-pg').focus()}};
+  <input type="range" id="op-${id}" min="0" max="100" value="${Math.round(OP[id]*100)}" aria-label="Transparencia: ${L0.t}">${L0.on&&CTL[id]?CTL[id]():''}</div>`}).join('');
+  ORDER.forEach(id=>{const L0=LBYID[id];$('#ly-'+id).onchange=e=>{L0.on=e.target.checked;applyYear();if(CTL[id]){renderLayerList();$('#ly-'+id).focus()}};
     $('#op-'+id).oninput=e=>{OP[id]=e.target.value/100;$('#ov-'+id).textContent=e.target.value+' %';restyle(id);if(id==='pg')savePG()}});
-  bindPG();
+  bindPG();bindP38();bindPL38();
   $$('#layers [data-mv]').forEach(b=>b.onclick=()=>{const id=b.dataset.mv,i=ORDER.indexOf(id),j=i+(+b.dataset.d);if(j<0||j>=ORDER.length)return;
     [ORDER[i],ORDER[j]]=[ORDER[j],ORDER[i]];applyOrder();renderLayerList();renderLabels();const nb=$(`#layers [data-mv="${id}"][data-d="${b.dataset.d}"]`);if(nb&&!nb.disabled)nb.focus()})}
 
@@ -742,6 +794,8 @@ function restyle(id){
   if(!id||id==='urb')urb.setStyle({opacity:OP.urb,fillOpacity:OP.urb});
   if(!id||id==='prop')prop.setStyle({opacity:OP.prop,fillOpacity:OP.prop*.22});
   if(!id||id==='partido')partido.setStyle({opacity:OP.partido});
+  if(!id||id==='p38'){p38.setStyle(p38Style);if(S38.sel)p38.eachLayer(l=>{if(l.feature.properties.id===S38.sel)l.bringToFront()})}
+  if(!id||id==='pl38')updatePL38();
   if(!id||id==='p24')p24.setStyle({opacity:OP.p24});
   if(!id||id==='pg'||id==='mens')updatePG();
   if(SEL.size)mens.eachLayer(l=>{if(SEL.has(l.feature.properties.n))l.bringToFront()});
@@ -749,7 +803,7 @@ function restyle(id){
 }
 function applyYear(){
   $('#yearLbl').textContent=Y;
-  LAYERS.forEach(L0=>{const has=map.hasLayer(L0.l);if(L0.on&&!has){L0.l.addTo(map);if(L0.id==='p24')loadP24();if(L0.id==='prop')loadProp().catch(()=>{});if(L0.id==='pg')loadPG()}if(!L0.on&&has)map.removeLayer(L0.l)});
+  LAYERS.forEach(L0=>{const has=map.hasLayer(L0.l);if(L0.on&&!has){L0.l.addTo(map);if(L0.id==='p24')loadP24();if(L0.id==='prop')loadProp().catch(()=>{});if(L0.id==='p38')loadP38().catch(()=>{});if(L0.id==='pg')loadPG()}if(!L0.on&&has)map.removeLayer(L0.l)});
   restyle();
   let n=0,ha=0,pob=0;
   G.mensuras.features.forEach(f=>{const p=f.properties;if(p.y&&p.y<=Y){n++;ha+=p.ha}});
@@ -773,6 +827,7 @@ const LBL={
   pm:{on:false,t:'Poblamiento de los planos (desde 1:20.000)'},
   p24:{on:false,t:'Parcelas 2024: nomenclatura (rurales desde 1:15.000, urbanas desde 1:4.000)'},
   urb:{on:false,t:'Pueblo 1884: propietarios (desde 1:5.000)'},
+  p38:{on:true,t:'Titulares de 1938 (desde 1:70.000)'},
   prop:{on:false,t:'Pueblo: último dueño que anota García (desde 1:4.000)'},
 };
 $('#labels').innerHTML=Object.entries(LBL).map(([k,v])=>`<label><input type="checkbox" id="lb-${k}" ${v.on?'checked':''}>${v.t}</label>`).join('');
@@ -807,12 +862,15 @@ function renderLabels(){
   if(on('urb')&&z>=16.5){
     G.urbanas.features.forEach(f=>{const p=f.properties;if(!p.pr||!inB(p.lx,p.ly))return;
       cands.push({id:'urb',x:p.lx,y:p.ly,t:shortTit(p.pr),c:'l-urb',pr:-p.m2,a:0})})}
+  if(on('p38')&&S38.F&&z>=11.5){
+    S38.F.forEach(f=>{const p=f.properties;if(!p.t||!inB(p.lx,p.ly))return;
+      cands.push({id:'p38',x:p.lx,y:p.ly,t:z>=13?`${p.t} · ${haT(p.s??p.h)}`:p.t.length>26?p.t.slice(0,25)+'…':p.t,c:'l-p38',pr:(p.id===S38.sel?-1e9:0)-p.h,a:0})})}
   if(on('prop')&&PROP&&z>=17.5){
     PROP.lotes.forEach(q=>{const c=q.c[0];if(!c||!inB(q.l[0],q.l[1]))return;const y=c[0].match(/\d{4}$/);
       cands.push({id:'prop',x:q.l[0],y:q.l[1],t:c[1]+(y?` (${y[0]})`:''),c:'l-prop',pr:0,a:0})})}
   cands.sort((a,b)=>rank(a.id)-rank(b.id)||a.pr-b.pr);
   const placed=[],frag=document.createDocumentFragment();let count=0;
-  const FONT={mens:'600 12px "IBM Plex Mono",monospace',cam:'italic 500 12px Newsreader,Georgia,serif',p84:'600 12px Newsreader,Georgia,serif',pm:'500 11px Newsreader,Georgia,serif',p24:'500 10.5px "IBM Plex Mono",monospace',urb:'500 11px Newsreader,Georgia,serif',prop:'500 11px Newsreader,Georgia,serif'};
+  const FONT={mens:'600 12px "IBM Plex Mono",monospace',cam:'italic 500 12px Newsreader,Georgia,serif',p84:'600 12px Newsreader,Georgia,serif',pm:'500 11px Newsreader,Georgia,serif',p24:'500 10.5px "IBM Plex Mono",monospace',urb:'500 11px Newsreader,Georgia,serif',prop:'500 11px Newsreader,Georgia,serif',p38:'600 12px Newsreader,Georgia,serif'};
   for(const c of cands){if(count>=450)break;
     const pt=map.latLngToContainerPoint([c.y,c.x]);const cy=pt.y+(c.dy||0);
     if(pt.x<-40||pt.y<-20||pt.x>sz.x+40||pt.y>sz.y+20)continue;
@@ -843,6 +901,7 @@ function inspect(ll,cp){
   const add=(id,html)=>H.push({id,html});
   if(on('p24')&&P24){const f=P24.find(f=>inGeom(x,y,f));if(f){const p=f.properties;add('p24',`<b>Parcela actual 2024</b> · ${esc(p.n||'—')}${p.pda?` · partida ${esc(p.pda)}`:''} · ${p.t==='U'?'urbana':p.t==='R'?'rural':'s/d'} · ${p.ha>=1?fmt(p.ha)+' ha':Math.round(p.ha*1e4).toLocaleString('es-AR')+' m²'}${p.z?` · zona COU ${esc(p.z)}`:''}`)}}
   if(on('r1874')){const f=G.r1874.features.find(f=>inGeom(x,y,f));if(f){const p=f.properties;add('r1874',`<b>Registro gráfico c. 1874</b> · parcela de ${fmt(p.ha)} ha${p.c?` · hoy Circ. ${esc(p.c)} Pc. ${esc(p.p)}`:''}`)}}
+  S38.sel=0;if(on('p38')&&S38.F){const f=S38.F.find(f=>inGeom(x,y,f));if(f){S38.sel=f.properties.id;add('p38',P38HTML(f.properties))}}
   if(on('actual')){const f=actual.toGeoJSON().features.find(f=>inGeom(x,y,f));if(f){const p=f.properties;add('actual',`<b>Nomenclatura actual (registro 1874)</b> · ${p.c?`Circ. ${esc(p.c)} · `:''}Parcela ${esc(p.p||'—')}${p.t?` · ${esc(titleCase(p.t))}`:''}`)}}
   if(on('urb')){const f=G.urbanas.features.find(f=>inGeom(x,y,f));if(f){const p=f.properties;add('urb',`<b>Pueblo 1884</b> · ${esc(titleCase(p.pr||'s/d'))} · ${esc(titleCase(p.oc||''))} · ${fmt(p.m2)} m²`)}}
   if(on('prop')&&PROP){const f=PROP.F.find(f=>inGeom(x,y,f));if(f){const q=PROP.lotes[f.properties.i],m=PROP.manzanas[q.m];
@@ -855,7 +914,7 @@ function inspect(ll,cp){
     if(d<=7)add('cam',`<b>${esc(titleCase(p.nm||p.t))}</b> · ${esc(titleCase(p.t))} · ${p.y||'s/f'}${p.ob?` · ${esc(p.ob)}`:''}`)});
   H.sort((a,b)=>ORDER.indexOf(a.id)-ORDER.indexOf(b.id));
   probe.setLatLng(ll).addTo(map);
-  renderHere(ns,H);restyle('mens');renderLabels();
+  renderHere(ns,H);restyle('mens');restyle('p38');renderLabels();
   $('#ficha').scrollIntoView({behavior:'smooth',block:'start'});
 }
 let HERE={ns:[],H:[]};
@@ -1113,6 +1172,8 @@ $('#fuentes').innerHTML=`
 <tr><td>Caminos</td><td class="num">${G.caminos.features.length}</td><td>Caminos, ferrocarril, tranvía y telégrafo, con el año y la mensura que los registra.</td></tr>
 <tr><td>Poblamiento en mensuras</td><td class="num">${G.pmens.features.length}</td><td>Casas, puestos, arrendatarios, pulperías, taperas y otros hitos dibujados en los planos.</td></tr>
 <tr><td>Planos georreferenciados</td><td class="num">${PG.N}</td><td>Imagen de cada plano de mensura rectificado por J. P. Addesso en 2012 (archivos .img de ERDAS), reproyectada y puesta en su sitio. Dos versiones: la hoja completa y un recorte con el polígono de la mensura más 300 m. Ver «Procesamiento».</td></tr>
+<tr><td>Parcelas de 1938</td><td class="num">555</td><td>Reconstrucción del parcelario rural: titular, superficie, asiento y fuente, a partir del plano de Geodesia de 1938 (1:40.000) y de la lámina 99 del atlas de Edelberg de 1939 (Biblioteca Nacional Mariano Moreno).</td></tr>
+<tr><td>Planos del partido, 1938 y 1939</td><td class="num">2</td><td>Las dos imágenes georreferenciadas, para comparar con cualquier otra capa.</td></tr>
 <tr><td>Parcelario actual 2024</td><td class="num">13.661</td><td>Parcelas catastrales de ARBA (urbanas y rurales) con nomenclatura, partida, superficie y zona del Código de Ordenamiento Urbano. Se omitieron los titulares y domicilios.</td></tr>
 <tr><td>Estancias y puestos 1884</td><td class="num">${G.p1884.features.length}</td><td>Estancias, puestos, pulperías, postas y poblaciones del registro de 1884.</td></tr>
 </tbody></table></div>
@@ -1126,6 +1187,7 @@ $('#fuentes').innerHTML=`
 <li>Se unificaron grafías de agrimensores: «EQUIA» se lee Eguía, «ISACH» se lee Ysach, «SHUSTER» y «CARLOS SCHUSTER» se agrupan como Schuster.</li>
 <li>Las carátulas fotografiadas apaisadas se rotaron a vertical. Los planos se muestran tal como fueron fotografiados; el visor permite girarlos.</li>
 <li>Planos georreferenciados: se partió de los planos rectificados en 2012 (un .img por carpeta, fotografías de la primera y la segunda visita al archivo). Los archivos no declaran sistema de coordenadas; por sus valores se asumió Gauss-Krüger faja 5, POSGAR 2007 (EPSG:5347), el mismo marco de las demás capas, y se reproyectaron a la proyección del mapa web. Se realzó el contraste (percentiles 1 a 99) porque las fotos salieron oscuras. El recorte toma el polígono de la mensura con 300 m de margen; la hoja completa se reduce a 2400 píxeles de lado. Cuando había varias versiones del mismo plano se tomó la más reciente (52 y 108). No hay plano rectificado para las carpetas 1, 14, 16, 39, 167, 169, 176, 177 y 178; las 122 y 125 no tienen polígono y solo muestran la hoja completa; el plano de la 137 («Ejido») no coincide con el polígono 137 del SIG (Casado) y también se muestra solo como hoja. «Fundir el papel» multiplica la imagen con el fondo: el papel claro desaparece y la tinta queda sobre la imagen satelital; con fondos oscuros conviene apagarlo. Enlace directo a un plano: <code>#g</code> seguido del número de carpeta (por ejemplo, #g150).</li>
+<li>Parcelas de 1938: el plano de Geodesia se fotografió por partes, se unió y se ajustó al parcelario actual (error mediano de 6,5 m; la lámina de 1939, 20 m). La geometría es la del catastro de hoy: cada polígono reúne las parcelas actuales que formaban la propiedad, buscadas a partir del rótulo, los recintos dibujados en 1939 y la superficie escrita. Tienen titular 539 polígonos, el 90 % de la superficie. Enlace directo: <code>#p1938</code>.</li>
 </ul>
 <h3>Advertencias</h3>
 <ul class="warns">
@@ -1135,6 +1197,7 @@ $('#fuentes').innerHTML=`
 <li>Plano elegido con dudas entre varias láminas: carpetas ${dud.join(', ')}. La carpeta 97 no tiene una carátula identificable.</li>
 <li>La carpeta 13 figura en la ficha como mensura de Bartolomé Saraví y en el SIG a nombre de Hipólito Quiroga: puede reflejar el titular posterior o un error de asignación.</li>
 <li>Propietarios del pueblo: las parcelas se dibujaron a partir de los croquis de manzana del libro de García, llevados a la manzana del parcelario 2024. Son aproximadas y su numeración no siempre es la catastral de hoy; la correspondencia con las parcelas actuales se calculó por superposición. No reemplaza un estudio de títulos.</li>
+<li>Parcelas de 1938: es una interpretación y no prueba dominio. Que la superficie coincida confirma el tamaño, no la forma, y las divisiones borradas después no se recuperan. Cuando los dos planos nombran a personas distintas, el titular es el de Geodesia y la ficha muestra también el otro. El atlas de 1939 se armó con datos particulares: los polígonos que dependen solo de él son los más débiles. Las parcelas chicas y las plantas urbanas quedaron casi todas sin interpretar.</li>
 <li>Parcelario 2024: reproyectado de POSGAR 94 faja 5 (EPSG:22185) a WGS84 y simplificado (0,4 m urbano, 2 m rural). Por tratarse de datos personales de propietarios actuales, la versión web no incluye titulares ni domicilios. La subdivisión actual cuenta las parcelas con más de la mitad de su superficie dentro de cada mensura; como las mensuras se superponen entre sí, una misma parcela puede contarse en más de una.</li>
 </ul>`;
 
@@ -1143,6 +1206,7 @@ let startTab='mapa';try{startTab=localStorage.getItem('amg-tab')||'mapa'}catch(e
 function goHash(first){const h=location.hash.slice(1);
   if(/^m\d+$/.test(h)){show('mapa');select(+h.slice(1),true)}
   else if(/^g\d+$/.test(h)){const n=+h.slice(1);show('mapa');select(n,false);loadPG().then(()=>showPG(n))}
+  else if(h==='p1938'){show('mapa');show1938()}
   else if(/^c\d+$/.test(h)){openViewer(+h.slice(1),'duo')}
   else if(['mapa','carpetas','propietarios','lecturas','fuentes'].includes(h))show(h);else if(h.startsWith('vis='))show('mapa');else if(first)show(startTab)}
 goHash(true);addEventListener('hashchange',()=>goHash(false));

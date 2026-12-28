@@ -68,6 +68,7 @@ tools/preparar_planos_georef.py  genera las imágenes a partir de los .img recti
 | `parcelas_urbanas_1884` | 488 | Planta del pueblo: propietario y ocupación |
 | `caminos` | 114 | Caminos, ferrocarril, tranvía y telégrafo, con año y mensura de origen |
 | `poblamiento_mensuras` | 732 | Casas, puestos, arrendatarios, pulperías, taperas dibujados en los planos |
+| `parcelas_1938` (`data/parcelas_1938.json`) | 555 | Parcelario rural de 1938 reconstruido con el plano de Geodesia (1938) y el atlas de Edelberg (1939, lámina 99, BNMM): titular, superficie, asiento, fuente y clase de confianza. Imágenes y visor propio en `sig-1938/` |
 | `parcelas_2024` (`data/parcelas_2024.json`) | 13.661 | Parcelario catastral actual (ARBA): nomenclatura, partida, superficie, urbano/rural y zona COU. Sin titulares ni domicilios |
 | `estancias_puestos_1884` | 102 | Estancias, puestos, pulperías, postas y poblaciones de 1884 |
 
